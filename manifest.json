@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "marcupsher.hypridle",
+  "name": "Hypridle",
+  "version": "0.1.0",
+  "author": "Marc Upsher",
+  "description": "Configure hypridle custom screensavers and idle timeout",
+  "kinds": ["bar-widget"],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Hypridle",
+    "description": "Configure hypridle custom screensavers and idle timeout",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
