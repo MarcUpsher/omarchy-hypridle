@@ -153,6 +153,8 @@ with open({str(log_file)!r}, "a", encoding="utf-8") as fh:
     fh.write(" ".join(args) + "\\n")
 if args == ["-j", "getoption", "cursor:invisible"]:
     print('{{"bool": false, "set": false}}')
+elif args and args[0] == "eval":
+    print("ok")
 """,
             encoding="utf-8",
         )
@@ -178,13 +180,13 @@ if args == ["-j", "getoption", "cursor:invisible"]:
         self.assertEqual(proc.returncode, 0)
 
         calls = log_file.read_text(encoding="utf-8").splitlines()
-        self.assertIn("keyword cursor:invisible true", calls)
+        self.assertIn("eval hl.config({ cursor = { invisible = true } })", calls)
         self.assertTrue(
-            any(c.startswith("keyword bind , Escape, exec, kill -TERM -") for c in calls),
+            any(c.startswith('eval hl.bind("Escape", function() hl.exec_cmd("kill -TERM -') for c in calls),
             f"Expected Escape bind call in {calls}",
         )
-        self.assertIn("keyword unbind , Escape", calls)
-        self.assertIn("keyword cursor:invisible false", calls)
+        self.assertIn('eval hl.unbind("Escape")', calls)
+        self.assertIn("eval hl.config({ cursor = { invisible = false } })", calls)
 
 
 if __name__ == "__main__":

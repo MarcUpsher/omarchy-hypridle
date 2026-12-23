@@ -409,6 +409,32 @@ def _get_cursor_invisible() -> bool:
         return False
 
 
+def _hypr_eval_or_keyword(lua_code: str, keyword_args: list[str]) -> None:
+    result = _hyprctl("eval", lua_code)
+    out = (result.stdout or "").strip() if result else ""
+    if not result or result.returncode != 0 or out.startswith(("unknown request", "error:")):
+        _hyprctl("keyword", *keyword_args)
+
+
+def _set_cursor_invisible(invisible: bool) -> None:
+    val = "true" if invisible else "false"
+    _hypr_eval_or_keyword(
+        f"hl.config({{ cursor = {{ invisible = {val} }} }})",
+        ["cursor:invisible", val],
+    )
+
+
+def _bind_escape_kill(pgid: int) -> None:
+    _hypr_eval_or_keyword(
+        f'hl.bind("Escape", function() hl.exec_cmd("kill -TERM -{pgid}") end)',
+        ["bind", f", Escape, exec, kill -TERM -{pgid}"],
+    )
+
+
+def _unbind_escape() -> None:
+    _hypr_eval_or_keyword('hl.unbind("Escape")', ["unbind", ", Escape"])
+
+
 def cmd_preview(args: argparse.Namespace) -> int:
     state = load_state()
     target_id = args.id or state.get("activeId", "")
@@ -459,12 +485,12 @@ def cmd_run_preview(args: argparse.Namespace) -> int:
     signal.signal(signal.SIGINT, _terminate)
 
     try:
-        _hyprctl("keyword", "cursor:invisible", "true")
-        _hyprctl("keyword", "bind", f", Escape, exec, kill -TERM -{proc.pid}")
+        _set_cursor_invisible(True)
+        _bind_escape_kill(proc.pid)
         proc.wait()
     finally:
-        _hyprctl("keyword", "unbind", ", Escape")
-        _hyprctl("keyword", "cursor:invisible", "true" if prev_invisible else "false")
+        _unbind_escape()
+        _set_cursor_invisible(prev_invisible)
 
     return 0
 
