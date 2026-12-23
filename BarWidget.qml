@@ -23,6 +23,7 @@ BarWidget {
   property bool hypridleInstalled: true
   property bool hypridleRunning: false
   property bool addingEntry: false
+  property string editingId: ""
   property string formError: ""
   property bool busy: false
 
@@ -40,7 +41,40 @@ BarWidget {
     popupOpen = false
     if (browseProc.running) return
     addingEntry = false
+    editingId = ""
     formError = ""
+  }
+
+  function splitCommand(cmd) {
+    var trimmed = String(cmd || "").trim()
+    if (!trimmed) return { executable: "", flags: "" }
+    var ch = trimmed.charAt(0)
+    if (ch === "'" || ch === "\"") {
+      var end = trimmed.indexOf(ch, 1)
+      if (end !== -1) {
+        return {
+          executable: trimmed.slice(0, end + 1),
+          flags: trimmed.slice(end + 1).trim()
+        }
+      }
+    }
+    var spaceIdx = trimmed.search(/\s/)
+    if (spaceIdx === -1) return { executable: trimmed, flags: "" }
+    return {
+      executable: trimmed.slice(0, spaceIdx),
+      flags: trimmed.slice(spaceIdx + 1).trim()
+    }
+  }
+
+  function startEdit(entry) {
+    var parts = splitCommand(entry.command)
+    editingId = String(entry.id || "")
+    nameField.text = String(entry.name || "")
+    executableField.text = parts.executable
+    flagsField.text = parts.flags
+    processField.text = String(entry.processName || "")
+    formError = ""
+    addingEntry = true
   }
 
   function activeEntry() {
@@ -147,39 +181,61 @@ BarWidget {
     restartProc.running = true
   }
 
-  function addEntryFromForm() {
+  function saveEntryFromForm() {
     var name = String(nameField.text || "").trim()
-    var cmd = String(commandField.text || "").trim()
+    var exe = String(executableField.text || "").trim()
+    var flags = String(flagsField.text || "").trim()
     var procName = String(processField.text || "").trim()
-    if (!name || !cmd) {
+    if (!name || !exe) {
       formError = strings.t("error.required")
       return
     }
-    var existingIds = {}
-    for (var i = 0; i < entries.length; i++) {
-      existingIds[entries[i].id] = true
-    }
-    var baseId = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "screensaver"
-    var newId = baseId
-    var counter = 2
-    while (existingIds[newId]) {
-      newId = baseId + "-" + counter
-      counter++
-    }
+    var fullCmd = flags ? (exe + " " + flags) : exe
     var nextEntries = entries.slice()
-    var newEntry = {
-      id: newId,
-      name: name,
-      command: cmd,
-      processName: procName
+    var nextActive = activeId
+
+    if (editingId) {
+      for (var j = 0; j < nextEntries.length; j++) {
+        if (nextEntries[j].id === editingId) {
+          nextEntries[j] = {
+            id: editingId,
+            name: name,
+            command: fullCmd,
+            processName: procName
+          }
+          break
+        }
+      }
+      nextActive = editingId
+    } else {
+      var existingIds = {}
+      for (var i = 0; i < entries.length; i++) {
+        existingIds[entries[i].id] = true
+      }
+      var baseId = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "screensaver"
+      var newId = baseId
+      var counter = 2
+      while (existingIds[newId]) {
+        newId = baseId + "-" + counter
+        counter++
+      }
+      nextEntries.push({
+        id: newId,
+        name: name,
+        command: fullCmd,
+        processName: procName
+      })
+      nextActive = newId
     }
-    nextEntries.push(newEntry)
+
     nameField.text = ""
-    commandField.text = ""
+    executableField.text = ""
+    flagsField.text = ""
     processField.text = ""
+    editingId = ""
     addingEntry = false
     formError = ""
-    saveConfig({ entries: nextEntries, activeId: newId })
+    saveConfig({ entries: nextEntries, activeId: nextActive })
   }
 
   function removeEntry(entryId) {
@@ -231,7 +287,7 @@ BarWidget {
             if (data.error) {
               root.formError = strings.t("error.noFilePicker")
             } else if (data.command) {
-              commandField.text = String(data.command)
+              executableField.text = String(data.command)
               if (!String(nameField.text || "").trim() && data.suggestedName) {
                 nameField.text = String(data.suggestedName)
               }
@@ -375,6 +431,13 @@ BarWidget {
             }
 
             Button {
+              text: "\u270E"
+              tooltipText: strings.t("action.edit")
+              horizontalPadding: Style.space(6)
+              onClicked: root.startEdit(modelData)
+            }
+
+            Button {
               text: "\u00D7"
               tooltipText: strings.t("action.remove")
               horizontalPadding: Style.space(8)
@@ -390,6 +453,11 @@ BarWidget {
         text: strings.t("action.add")
         bordered: true
         onClicked: {
+          root.editingId = ""
+          nameField.text = ""
+          executableField.text = ""
+          flagsField.text = ""
+          processField.text = ""
           root.formError = ""
           root.addingEntry = true
         }
@@ -412,11 +480,11 @@ BarWidget {
           spacing: Style.space(6)
 
           TextField {
-            id: commandField
+            id: executableField
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             Layout.preferredWidth: 0
-            placeholderText: strings.t("form.commandPlaceholder")
+            placeholderText: strings.t("form.executablePlaceholder")
             foreground: Commons.Color.popups.text
           }
 
@@ -427,6 +495,13 @@ BarWidget {
             bordered: true
             onClicked: root.browseExecutable()
           }
+        }
+
+        TextField {
+          id: flagsField
+          width: parent.width
+          placeholderText: strings.t("form.flagsPlaceholder")
+          foreground: Commons.Color.popups.text
         }
 
         TextField {
@@ -444,7 +519,7 @@ BarWidget {
             Layout.fillWidth: true
             text: strings.t("action.save")
             selected: true
-            onClicked: root.addEntryFromForm()
+            onClicked: root.saveEntryFromForm()
           }
 
           Button {
@@ -453,6 +528,7 @@ BarWidget {
             bordered: true
             onClicked: {
               root.addingEntry = false
+              root.editingId = ""
               root.formError = ""
             }
           }
