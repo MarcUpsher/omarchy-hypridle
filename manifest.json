@@ -4,6 +4,8 @@
   "name": "Hypridle",
   "version": "0.1.0",
   "author": "Marc Upsher",
+  "license": "MIT",
+  "repository": "https://github.com/MarcUpsher/omarchy-hypridle",
   "description": "Configure hypridle custom screensavers and idle timeout",
   "kinds": ["bar-widget"],
   "entryPoints": {

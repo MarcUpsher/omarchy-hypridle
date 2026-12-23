@@ -54,11 +54,15 @@ BarWidget {
     return secs + "s"
   }
 
+  function plainSafe(value) {
+    return String(value || "").replace(/</g, "\u2039").replace(/>/g, "\u203A")
+  }
+
   function tooltipLabel() {
     if (!pluginEnabled) return strings.t("tooltip.disabled")
     var entry = activeEntry()
     if (!entry) return strings.t("tooltip.noSelection")
-    return strings.t("tooltip.active").arg(entry.name).arg(formatTimeout(timeoutSeconds))
+    return strings.t("tooltip.active").arg(plainSafe(entry.name)).arg(formatTimeout(timeoutSeconds))
   }
 
   function statusLabel() {
@@ -143,9 +147,20 @@ BarWidget {
       formError = strings.t("error.required")
       return
     }
+    var existingIds = {}
+    for (var i = 0; i < entries.length; i++) {
+      existingIds[entries[i].id] = true
+    }
+    var baseId = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "screensaver"
+    var newId = baseId
+    var counter = 2
+    while (existingIds[newId]) {
+      newId = baseId + "-" + counter
+      counter++
+    }
     var nextEntries = entries.slice()
     var newEntry = {
-      id: "",
+      id: newId,
       name: name,
       command: cmd,
       processName: procName
@@ -156,7 +171,7 @@ BarWidget {
     processField.text = ""
     addingEntry = false
     formError = ""
-    saveConfig({ entries: nextEntries, activeId: activeId || name.toLowerCase().replace(/[^a-z0-9]+/g, "-") })
+    saveConfig({ entries: nextEntries, activeId: newId })
   }
 
   function removeEntry(entryId) {
@@ -269,6 +284,17 @@ BarWidget {
         }
       }
 
+      Text {
+        visible: !root.hypridleInstalled
+        width: parent.width
+        wrapMode: Text.Wrap
+        textFormat: Text.PlainText
+        text: strings.t("hint.notInstalled")
+        color: Qt.darker(Commons.Color.popups.text, 1.3)
+        font.family: Style.font.family
+        font.pixelSize: Style.font.caption
+      }
+
       PanelSeparator {
         width: parent.width
       }
@@ -301,8 +327,8 @@ BarWidget {
 
             Button {
               Layout.fillWidth: true
-              text: modelData.name
-              tooltipText: modelData.command
+              text: root.plainSafe(modelData.name)
+              tooltipText: root.plainSafe(modelData.command)
               selected: modelData.id === root.activeId
               leftAlign: true
               onClicked: root.saveConfig({ activeId: modelData.id })
@@ -428,6 +454,7 @@ BarWidget {
           Layout.fillWidth: true
           text: strings.t("action.preview")
           bordered: true
+          opacity: root.activeId.length > 0 ? 1 : 0.45
           onClicked: root.previewEntry(root.activeId)
         }
 
