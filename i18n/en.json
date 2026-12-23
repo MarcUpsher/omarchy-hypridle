@@ -1,8 +1,8 @@
 {
   "title": "Hypridle",
-  "status.running": "Running",
-  "status.stopped": "Stopped",
-  "status.notInstalled": "Not installed",
+  "status.running": "Daemon running",
+  "status.stopped": "Daemon stopped",
+  "status.notInstalled": "hypridle not installed",
   "hint.notInstalled": "Install hypridle (pacman -S hypridle) to enable.",
   "tooltip.active": "Hypridle: %1 (%2)",
   "tooltip.disabled": "Hypridle: Disabled",

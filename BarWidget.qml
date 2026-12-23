@@ -255,32 +255,22 @@ BarWidget {
         width: parent.width
         spacing: Style.space(8)
 
-        Column {
+        Text {
           Layout.fillWidth: true
-          spacing: Style.space(2)
-
-          Text {
-            textFormat: Text.PlainText
-            text: strings.t("title")
-            color: Commons.Color.popups.text
-            font.family: Style.font.family
-            font.pixelSize: Style.font.subtitle
-            font.bold: true
-          }
-
-          Text {
-            textFormat: Text.PlainText
-            text: root.statusLabel()
-            color: root.hypridleRunning ? Commons.Color.accent : Qt.darker(Commons.Color.popups.text, 1.4)
-            font.family: Style.font.family
-            font.pixelSize: Style.font.caption
-          }
+          textFormat: Text.PlainText
+          text: strings.t("title")
+          color: Commons.Color.popups.text
+          font.family: Style.font.family
+          font.pixelSize: Style.font.subtitle
+          font.bold: true
         }
 
-        ToggleSwitch {
-          checked: root.pluginEnabled
-          busy: root.busy
-          onToggled: root.saveConfig({ enabled: !root.pluginEnabled })
+        Text {
+          textFormat: Text.PlainText
+          text: root.statusLabel()
+          color: root.hypridleRunning ? Commons.Color.accent : Qt.darker(Commons.Color.popups.text, 1.4)
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
         }
       }
 
@@ -299,13 +289,27 @@ BarWidget {
         width: parent.width
       }
 
-      PanelSectionHeader {
-        text: strings.t("section.screensaver")
-        foreground: Commons.Color.popups.text
+      RowLayout {
+        width: parent.width
+        spacing: Style.space(8)
+
+        PanelSectionHeader {
+          Layout.fillWidth: true
+          text: strings.t("section.screensaver")
+          foreground: Commons.Color.popups.text
+        }
+
+        ToggleSwitch {
+          checked: root.pluginEnabled
+          busy: root.busy
+          trackHeight: 20
+          onToggled: root.saveConfig({ enabled: !root.pluginEnabled })
+        }
       }
 
       Text {
         visible: root.entries.length === 0 && !root.addingEntry
+        opacity: root.pluginEnabled ? 1 : 0.45
         textFormat: Text.PlainText
         text: strings.t("empty")
         color: Qt.darker(Commons.Color.popups.text, 1.5)
@@ -316,6 +320,7 @@ BarWidget {
       Column {
         width: parent.width
         spacing: Style.space(4)
+        opacity: root.pluginEnabled ? 1 : 0.45
 
         Repeater {
           model: root.entries
@@ -427,6 +432,7 @@ BarWidget {
       RowLayout {
         width: parent.width
         spacing: Style.space(4)
+        opacity: root.pluginEnabled ? 1 : 0.45
 
         Repeater {
           model: root.timeoutPresets
