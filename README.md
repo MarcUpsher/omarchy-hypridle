@@ -15,7 +15,7 @@ A minimal Omarchy shell bar plugin for picking custom `hypridle` screensavers an
 ## Install
 
 ```bash
-omarchy plugin add https://github.com/<your-username>/omarchy-hypridle.git --enable
+omarchy plugin add https://github.com/MarcUpsher/omarchy-hypridle.git --enable
 ```
 
 ## Development
