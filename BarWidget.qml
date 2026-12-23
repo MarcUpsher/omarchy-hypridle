@@ -75,6 +75,7 @@ BarWidget {
     processField.text = String(entry.processName || "")
     formError = ""
     addingEntry = true
+    Qt.callLater(function() { nameField.forceActiveFocus() })
   }
 
   function activeEntry() {
@@ -328,12 +329,14 @@ BarWidget {
     }
   }
 
-  PopupCard {
+  KeyboardPanel {
     id: popup
     anchorItem: root
     bar: root.bar
     owner: root
     open: root.popupOpen
+    yielding: browseProc.running
+    focusTarget: root.addingEntry ? nameField : null
     contentWidth: popup.fittedContentWidth(Style.space(340))
     contentHeight: popup.fittedContentHeight(column.implicitHeight)
 
@@ -341,6 +344,7 @@ BarWidget {
       id: column
       width: parent.width
       spacing: Style.space(10)
+      Keys.onEscapePressed: root.close()
 
       RowLayout {
         width: parent.width
@@ -460,6 +464,7 @@ BarWidget {
           processField.text = ""
           root.formError = ""
           root.addingEntry = true
+          Qt.callLater(function() { nameField.forceActiveFocus() })
         }
       }
 
