@@ -11,6 +11,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 BEGIN_MARKER = "# BEGIN marcupsher.hypridle"
@@ -264,9 +265,17 @@ def render_managed_block(state: dict) -> str:
     if state.get("allowSdlScreensaver", True) and not launch_cmd.startswith("SDL_VIDEO_ALLOW_SCREENSAVER="):
         launch_cmd = f"SDL_VIDEO_ALLOW_SCREENSAVER=1 {launch_cmd}"
 
-    guards.append(launch_cmd)
+    stamp_expr = '"${XDG_RUNTIME_DIR:-/tmp}/marcupsher-hypridle-launch"'
+    guards.append(f"{{ date +%s > {stamp_expr}; {launch_cmd}; }}")
     on_timeout = f"bash -lc {shell_single_quote(' || '.join(guards))}"
-    on_resume = f"pkill -x {shlex.quote(proc)} || true" if proc else "true"
+    if proc:
+        resume_body = (
+            f"t=$(cat {stamp_expr} 2>/dev/null || echo 0); "
+            f"(( $(date +%s) - t >= 2 )) && pkill -x {shlex.quote(proc)} || true"
+        )
+        on_resume = f"bash -lc {shell_single_quote(resume_body)}"
+    else:
+        on_resume = "true"
 
     return (
         f"{BEGIN_MARKER}\n"
@@ -337,6 +346,10 @@ def restart_hypridle() -> None:
         stderr=subprocess.DEVNULL,
         check=False,
     )
+    for _ in range(20):
+        if not is_hypridle_running():
+            break
+        time.sleep(0.05)
     if is_hypridle_installed():
         subprocess.Popen(
             ["hypridle"],

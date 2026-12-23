@@ -64,6 +64,8 @@ listener {
         self.assertIn("# BEGIN marcupsher.hypridle", conf)
         self.assertIn("# END marcupsher.hypridle", conf)
         self.assertIn("SDL_VIDEO_ALLOW_SCREENSAVER=1 /home/user/bin/starfield --screensaver", conf)
+        self.assertIn("marcupsher-hypridle-launch", conf)
+        self.assertIn("- t >= 2", conf)
         self.assertTrue((self.tmp_path / "hypridle.conf.bak").exists())
 
     def test_preserves_unrelated_listeners_across_applies(self) -> None:
