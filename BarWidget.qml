@@ -414,11 +414,15 @@ BarWidget {
           TextField {
             id: commandField
             Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            Layout.preferredWidth: 0
             placeholderText: strings.t("form.commandPlaceholder")
             foreground: Commons.Color.popups.text
           }
 
           Button {
+            Layout.fillWidth: false
+            horizontalPadding: Style.space(8)
             text: strings.t("action.browse")
             bordered: true
             onClicked: root.browseExecutable()
