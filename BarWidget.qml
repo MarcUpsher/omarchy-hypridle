@@ -123,6 +123,7 @@ BarWidget {
     if (previewProc.running) return
     var targetId = entryId || activeId
     if (!targetId) return
+    root.close()
     previewProc.command = ["python3", helperPath, "preview", "--id", targetId]
     previewProc.running = true
   }

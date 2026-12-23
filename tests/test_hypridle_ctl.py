@@ -140,6 +140,52 @@ listener {
         self.assertIn("'\"'\"'", conf)
         self.assertIn("'my saver'", conf)
 
+    def test_run_preview_hides_cursor_binds_escape_and_restores_on_exit(self) -> None:
+        fake_bin = self.tmp_path / "bin"
+        fake_bin.mkdir()
+        log_file = self.tmp_path / "hyprctl.log"
+        fake_hyprctl = fake_bin / "hyprctl"
+        fake_hyprctl.write_text(
+            f"""#!/usr/bin/env python3
+import sys
+args = sys.argv[1:]
+with open({str(log_file)!r}, "a", encoding="utf-8") as fh:
+    fh.write(" ".join(args) + "\\n")
+if args == ["-j", "getoption", "cursor:invisible"]:
+    print('{{"bool": false, "set": false}}')
+""",
+            encoding="utf-8",
+        )
+        fake_hyprctl.chmod(0o755)
+
+        cfg = {
+            "enabled": True,
+            "timeout": 300,
+            "activeId": "demo",
+            "entries": [{"id": "demo", "name": "Demo", "command": "sleep 0.05"}],
+        }
+        self.run_ctl("apply", "--no-restart", "--json", json.dumps(cfg))
+
+        env = self.env.copy()
+        env["PATH"] = f"{fake_bin}:{env.get('PATH', '')}"
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPT), "_run-preview", "--id", "demo"],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertEqual(proc.returncode, 0)
+
+        calls = log_file.read_text(encoding="utf-8").splitlines()
+        self.assertIn("keyword cursor:invisible true", calls)
+        self.assertTrue(
+            any(c.startswith("keyword bind , Escape, exec, kill -TERM -") for c in calls),
+            f"Expected Escape bind call in {calls}",
+        )
+        self.assertIn("keyword unbind , Escape", calls)
+        self.assertIn("keyword cursor:invisible false", calls)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -7,6 +7,7 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -382,6 +383,32 @@ def cmd_apply(args: argparse.Namespace) -> int:
     return 0
 
 
+def _hyprctl(*args: str) -> subprocess.CompletedProcess | None:
+    if shutil.which("hyprctl") is None:
+        return None
+    try:
+        return subprocess.run(
+            ["hyprctl", *args],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return None
+
+
+def _get_cursor_invisible() -> bool:
+    result = _hyprctl("-j", "getoption", "cursor:invisible")
+    if not result or result.returncode != 0:
+        return False
+    try:
+        data = json.loads(result.stdout)
+        return bool(data.get("int", data.get("bool", False)))
+    except (json.JSONDecodeError, TypeError, AttributeError):
+        return False
+
+
 def cmd_preview(args: argparse.Namespace) -> int:
     state = load_state()
     target_id = args.id or state.get("activeId", "")
@@ -390,11 +417,30 @@ def cmd_preview(args: argparse.Namespace) -> int:
         print(json.dumps({"error": "No screensaver entry found"}), file=sys.stderr)
         return 1
 
+    subprocess.Popen(
+        [sys.executable, str(Path(__file__).resolve()), "_run-preview", "--id", entry["id"]],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        stdin=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    print(json.dumps({"launched": entry["id"]}))
+    return 0
+
+
+def cmd_run_preview(args: argparse.Namespace) -> int:
+    state = load_state()
+    target_id = args.id or state.get("activeId", "")
+    entry = next((e for e in state["entries"] if e["id"] == target_id), None)
+    if not entry:
+        return 1
+
     env = os.environ.copy()
     if state.get("allowSdlScreensaver", True):
         env["SDL_VIDEO_ALLOW_SCREENSAVER"] = "1"
 
-    subprocess.Popen(
+    prev_invisible = _get_cursor_invisible()
+    proc = subprocess.Popen(
         ["bash", "-lc", entry["command"]],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -402,7 +448,24 @@ def cmd_preview(args: argparse.Namespace) -> int:
         env=env,
         start_new_session=True,
     )
-    print(json.dumps({"launched": entry["id"]}))
+
+    def _terminate(_signum: int, _frame: object) -> None:
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+
+    signal.signal(signal.SIGTERM, _terminate)
+    signal.signal(signal.SIGINT, _terminate)
+
+    try:
+        _hyprctl("keyword", "cursor:invisible", "true")
+        _hyprctl("keyword", "bind", f", Escape, exec, kill -TERM -{proc.pid}")
+        proc.wait()
+    finally:
+        _hyprctl("keyword", "unbind", ", Escape")
+        _hyprctl("keyword", "cursor:invisible", "true" if prev_invisible else "false")
+
     return 0
 
 
@@ -425,6 +488,9 @@ def main() -> int:
     preview_p = sub.add_parser("preview")
     preview_p.add_argument("--id", default="", help="Entry id to preview")
 
+    run_preview_p = sub.add_parser("_run-preview")
+    run_preview_p.add_argument("--id", default="", help="Entry id to run under preview supervisor")
+
     sub.add_parser("restart")
 
     args = parser.parse_args()
@@ -434,6 +500,8 @@ def main() -> int:
         return cmd_apply(args)
     if args.command == "preview":
         return cmd_preview(args)
+    if args.command == "_run-preview":
+        return cmd_run_preview(args)
     if args.command == "restart":
         return cmd_restart(args)
     return 1
