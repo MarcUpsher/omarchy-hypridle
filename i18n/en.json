@@ -11,6 +11,7 @@
   "section.timeout": "Timeout",
   "empty": "No screensavers saved yet.",
   "action.add": "+ Add screensaver",
+  "action.browse": "Browse\u2026",
   "action.save": "Save",
   "action.cancel": "Cancel",
   "action.remove": "Remove",
@@ -23,5 +24,6 @@
   "form.processName": "Process name (optional)",
   "form.processNamePlaceholder": "Auto-detected from command",
   "error.required": "Name and command are required.",
+  "error.noFilePicker": "No file picker (zenity or kdialog) found.",
   "error.generic": "Could not update hypridle configuration."
 }

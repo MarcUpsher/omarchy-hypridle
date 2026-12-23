@@ -190,6 +190,30 @@ elif args and args[0] == "eval":
         self.assertIn('eval hl.unbind("Escape")', calls)
         self.assertIn("eval hl.config({ cursor = { invisible = false } })", calls)
 
+    def test_browse_uses_zenity_and_suggests_name(self) -> None:
+        fake_bin = self.tmp_path / "bin"
+        fake_bin.mkdir()
+        fake_zenity = fake_bin / "zenity"
+        fake_zenity.write_text(
+            "#!/usr/bin/env python3\nprint('/home/user/my demos/culture_grid')\n",
+            encoding="utf-8",
+        )
+        fake_zenity.chmod(0o755)
+
+        env = self.env.copy()
+        env["PATH"] = f"{fake_bin}:{env.get('PATH', '')}"
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPT), "browse"],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        data = json.loads(proc.stdout)
+        self.assertEqual(data["path"], "/home/user/my demos/culture_grid")
+        self.assertEqual(data["command"], "'/home/user/my demos/culture_grid'")
+        self.assertEqual(data["suggestedName"], "Culture Grid")
+
 
 if __name__ == "__main__":
     unittest.main()

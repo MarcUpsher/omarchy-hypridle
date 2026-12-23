@@ -508,6 +508,40 @@ def cmd_run_preview(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_browse(_args: argparse.Namespace) -> int:
+    if shutil.which("zenity") is not None:
+        picker_cmd = ["zenity", "--file-selection", "--title", "Select screensaver executable"]
+    elif shutil.which("kdialog") is not None:
+        picker_cmd = ["kdialog", "--getopenfilename", str(Path.home())]
+    else:
+        print(json.dumps({"error": "no-file-picker"}))
+        return 1
+
+    result = subprocess.run(
+        picker_cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+        check=False,
+    )
+    selected = (result.stdout or "").strip()
+    if result.returncode != 0 or not selected:
+        print(json.dumps({"path": ""}))
+        return 0
+
+    suggested_name = Path(selected).stem.replace("-", " ").replace("_", " ").title()
+    print(
+        json.dumps(
+            {
+                "path": selected,
+                "command": shlex.quote(selected),
+                "suggestedName": suggested_name,
+            }
+        )
+    )
+    return 0
+
+
 def cmd_restart(_args: argparse.Namespace) -> int:
     restart_hypridle()
     print(json.dumps(status_payload()))
@@ -530,6 +564,7 @@ def main() -> int:
     run_preview_p = sub.add_parser("_run-preview")
     run_preview_p.add_argument("--id", default="", help="Entry id to run under preview supervisor")
 
+    sub.add_parser("browse")
     sub.add_parser("restart")
 
     args = parser.parse_args()
@@ -541,6 +576,8 @@ def main() -> int:
         return cmd_preview(args)
     if args.command == "_run-preview":
         return cmd_run_preview(args)
+    if args.command == "browse":
+        return cmd_browse(args)
     if args.command == "restart":
         return cmd_restart(args)
     return 1

@@ -38,6 +38,7 @@ BarWidget {
 
   function close() {
     popupOpen = false
+    if (browseProc.running) return
     addingEntry = false
     formError = ""
   }
@@ -132,6 +133,13 @@ BarWidget {
     previewProc.running = true
   }
 
+  function browseExecutable() {
+    if (browseProc.running) return
+    formError = ""
+    browseProc.command = ["python3", helperPath, "browse"]
+    browseProc.running = true
+  }
+
   function restartDaemon() {
     if (restartProc.running) return
     busy = true
@@ -209,6 +217,33 @@ BarWidget {
 
   Process {
     id: previewProc
+  }
+
+  Process {
+    id: browseProc
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var trimmed = String(text || "").trim()
+        if (trimmed) {
+          try {
+            var data = JSON.parse(trimmed)
+            if (data.error) {
+              root.formError = strings.t("error.noFilePicker")
+            } else if (data.command) {
+              commandField.text = String(data.command)
+              if (!String(nameField.text || "").trim() && data.suggestedName) {
+                nameField.text = String(data.suggestedName)
+              }
+            }
+          } catch (e) {
+            root.formError = strings.t("error.generic")
+          }
+        }
+        root.addingEntry = true
+        root.popupOpen = true
+      }
+    }
   }
 
   Process {
@@ -372,11 +407,22 @@ BarWidget {
           foreground: Commons.Color.popups.text
         }
 
-        TextField {
-          id: commandField
+        RowLayout {
           width: parent.width
-          placeholderText: strings.t("form.commandPlaceholder")
-          foreground: Commons.Color.popups.text
+          spacing: Style.space(6)
+
+          TextField {
+            id: commandField
+            Layout.fillWidth: true
+            placeholderText: strings.t("form.commandPlaceholder")
+            foreground: Commons.Color.popups.text
+          }
+
+          Button {
+            text: strings.t("action.browse")
+            bordered: true
+            onClicked: root.browseExecutable()
+          }
         }
 
         TextField {
